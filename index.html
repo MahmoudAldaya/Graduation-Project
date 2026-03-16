@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DermaVision — Skin Cancer Classification</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ── Variables ─────────────────────────────────────── */
+:root {
+  --navy:    #0a1628;
+  --teal:    #0d9488;
+  --teal2:   #14b8a6;
+  --amber:   #f59e0b;
+  --coral:   #f43f5e;
+  --purple:  #8b5cf6;
+  --sky:     #38bdf8;
+  --white:   #f8fafc;
+  --muted:   #94a3b8;
+  --card:    #111f35;
+  --border:  #1e3a5f;
+  --grad1: linear-gradient(135deg, #0a1628 0%, #0f2744 50%, #0a1628 100%);
+}
+
+/* ── Reset ─────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--navy);
+  color: var(--white);
+  overflow-x: hidden;
+}
+
+/* ── Noise texture overlay ─────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0; opacity: 0.4;
+}
+
+/* ── Nav ───────────────────────────────────────────── */
+nav {
+  position: fixed; top: 0; width: 100%; z-index: 100;
+  background: rgba(10,22,40,0.85);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 2rem;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 64px;
+}
+.nav-logo {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.4rem; font-weight: 900;
+  background: linear-gradient(90deg, var(--teal2), var(--amber));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.nav-links { display: flex; gap: 2rem; list-style: none; }
+.nav-links a {
+  color: var(--muted); text-decoration: none;
+  font-size: 0.9rem; font-weight: 500; letter-spacing: 0.05em;
+  transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--teal2); }
+
+/* ── Hero ──────────────────────────────────────────── */
+#hero {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  position: relative; overflow: hidden;
+  padding: 6rem 2rem 4rem;
+}
+.hero-bg {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse 80% 60% at 50% 40%, rgba(13,148,136,0.12) 0%, transparent 70%),
+              radial-gradient(ellipse 50% 40% at 80% 70%, rgba(245,158,11,0.08) 0%, transparent 60%),
+              radial-gradient(ellipse 40% 30% at 20% 30%, rgba(139,92,246,0.08) 0%, transparent 60%);
+}
+.hero-grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.hero-content {
+  position: relative; text-align: center; max-width: 800px;
+  animation: fadeUp 0.8s ease both;
+}
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  background: rgba(13,148,136,0.15);
+  border: 1px solid rgba(13,148,136,0.3);
+  color: var(--teal2); font-size: 0.8rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 0.4rem 1rem; border-radius: 2rem; margin-bottom: 1.5rem;
+}
+.hero-badge::before { content: '●'; font-size: 0.6rem; animation: pulse 2s infinite; }
+h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(2.8rem, 7vw, 5rem);
+  font-weight: 900; line-height: 1.1;
+  margin-bottom: 1.5rem;
+}
+h1 span {
+  background: linear-gradient(135deg, var(--teal2) 0%, var(--amber) 50%, var(--coral) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.hero-sub {
+  font-size: 1.1rem; color: var(--muted); line-height: 1.7;
+  max-width: 560px; margin: 0 auto 2.5rem;
+}
+.hero-btns { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+.btn-primary {
+  background: linear-gradient(135deg, var(--teal), var(--teal2));
+  color: white; padding: 0.9rem 2rem;
+  border-radius: 0.5rem; border: none;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 1rem; font-weight: 600; cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 20px rgba(13,148,136,0.3);
+  text-decoration: none; display: inline-block;
+}
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(13,148,136,0.4); }
+.btn-outline {
+  background: transparent;
+  border: 1.5px solid var(--border);
+  color: var(--white); padding: 0.9rem 2rem;
+  border-radius: 0.5rem;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 1rem; font-weight: 500; cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+  text-decoration: none; display: inline-block;
+}
+.btn-outline:hover { border-color: var(--teal2); color: var(--teal2); }
+
+.hero-stats {
+  display: flex; gap: 3rem; justify-content: center;
+  margin-top: 4rem; flex-wrap: wrap;
+}
+.stat { text-align: center; }
+.stat-num {
+  font-family: 'Playfair Display', serif;
+  font-size: 2.2rem; font-weight: 900;
+  background: linear-gradient(135deg, var(--teal2), var(--amber));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.stat-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; letter-spacing: 0.05em; }
+
+/* ── Section base ──────────────────────────────────── */
+section { position: relative; padding: 5rem 2rem; }
+.container { max-width: 1100px; margin: 0 auto; }
+.section-label {
+  font-size: 0.75rem; font-weight: 600;
+  letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--teal2); margin-bottom: 0.75rem;
+}
+.section-title {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 900; margin-bottom: 1rem;
+}
+.section-sub { color: var(--muted); font-size: 1rem; line-height: 1.7; max-width: 560px; }
+
+/* ── Upload section ────────────────────────────────── */
+#analyze { background: rgba(255,255,255,0.01); }
+
+.upload-area {
+  border: 2px dashed var(--border);
+  border-radius: 1rem;
+  padding: 3rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.3s, background 0.3s;
+  position: relative; overflow: hidden;
+  background: rgba(255,255,255,0.02);
+}
+.upload-area:hover, .upload-area.dragging {
+  border-color: var(--teal2);
+  background: rgba(13,148,136,0.05);
+}
+.upload-icon {
+  font-size: 3rem; margin-bottom: 1rem;
+  display: block;
+}
+.upload-area h3 { font-size: 1.2rem; font-weight: 600; margin-bottom: 0.5rem; }
+.upload-area p { color: var(--muted); font-size: 0.9rem; }
+#file-input { display: none; }
+
+.preview-area {
+  display: none;
+  margin-top: 1.5rem;
+  position: relative;
+}
+.preview-area img {
+  width: 100%; max-height: 300px;
+  object-fit: contain; border-radius: 0.75rem;
+  border: 1px solid var(--border);
+}
+.preview-controls {
+  display: flex; gap: 1rem; margin-top: 1rem; justify-content: center;
+}
+
+/* ── Model selector ────────────────────────────────── */
+.model-selector {
+  display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 2rem 0;
+}
+.model-chip {
+  padding: 0.5rem 1.2rem;
+  border-radius: 2rem;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  font-size: 0.85rem; cursor: pointer;
+  transition: all 0.2s;
+}
+.model-chip.active {
+  border-color: var(--teal2);
+  background: rgba(13,148,136,0.15);
+  color: var(--teal2);
+}
+
+/* ── Loading ───────────────────────────────────────── */
+#loading {
+  display: none; text-align: center; padding: 3rem;
+}
+.spinner {
+  width: 50px; height: 50px;
+  border: 3px solid var(--border);
+  border-top-color: var(--teal2);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 1rem;
+}
+.loading-text { color: var(--muted); font-size: 0.95rem; }
+
+/* ── Results ───────────────────────────────────────── */
+#results { display: none; margin-top: 2rem; }
+
+.consensus-banner {
+  background: linear-gradient(135deg, rgba(13,148,136,0.15), rgba(245,158,11,0.1));
+  border: 1px solid rgba(13,148,136,0.3);
+  border-radius: 1rem; padding: 1.5rem 2rem;
+  margin-bottom: 2rem;
+  display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;
+}
+.consensus-label {
+  font-size: 0.75rem; font-weight: 600;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--teal2); margin-bottom: 0.3rem;
+}
+.consensus-pred {
+  font-family: 'Playfair Display', serif;
+  font-size: 1.8rem; font-weight: 900;
+}
+.consensus-desc { color: var(--muted); font-size: 0.9rem; max-width: 500px; line-height: 1.6; }
+.consensus-icon { font-size: 3rem; }
+
+/* Model result cards */
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(480px, 1fr));
+  gap: 1.5rem;
+}
+.result-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem; overflow: hidden;
+  animation: fadeUp 0.5s ease both;
+}
+.result-card-header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.model-name {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.95rem; font-weight: 500;
+  color: var(--teal2);
+}
+.pred-badge {
+  padding: 0.3rem 0.8rem; border-radius: 2rem;
+  font-size: 0.8rem; font-weight: 700;
+  background: rgba(245,158,11,0.15);
+  color: var(--amber);
+  border: 1px solid rgba(245,158,11,0.3);
+}
+.result-card-body { padding: 1.25rem; }
+
+/* Probability bars */
+.prob-bars { margin-bottom: 1.25rem; }
+.prob-row {
+  display: flex; align-items: center; gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.prob-label {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.78rem; color: var(--muted);
+  width: 52px; flex-shrink: 0;
+}
+.prob-bar-wrap {
+  flex: 1; height: 20px;
+  background: rgba(255,255,255,0.05);
+  border-radius: 4px; overflow: hidden;
+}
+.prob-bar {
+  height: 100%; border-radius: 4px;
+  transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+  display: flex; align-items: center; justify-content: flex-end;
+  padding-right: 6px;
+}
+.prob-bar.top { background: linear-gradient(90deg, var(--teal), var(--teal2)); }
+.prob-bar.normal { background: rgba(255,255,255,0.12); }
+.prob-val {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.72rem; color: var(--muted);
+  width: 42px; text-align: right; flex-shrink: 0;
+}
+
+/* Grad-CAM */
+.gradcam-wrap {
+  border-radius: 0.6rem; overflow: hidden;
+  border: 1px solid var(--border);
+}
+.gradcam-wrap img { width: 100%; display: block; }
+
+.confidence-ring {
+  display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;
+}
+.ring-wrap {
+  position: relative; width: 60px; height: 60px; flex-shrink: 0;
+}
+.ring-wrap svg { transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--border); stroke-width: 4; }
+.ring-fg { fill: none; stroke: var(--teal2); stroke-width: 4; stroke-linecap: round;
+  transition: stroke-dashoffset 1s cubic-bezier(0.4,0,0.2,1); }
+.ring-text {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.75rem; font-weight: 600;
+}
+.conf-info h4 { font-size: 1rem; font-weight: 600; }
+.conf-info p { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; }
+
+/* ── Models section ────────────────────────────────── */
+#models { background: rgba(255,255,255,0.01); }
+.models-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1.25rem; margin-top: 2.5rem;
+}
+.model-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1rem; padding: 1.5rem;
+  transition: transform 0.2s, border-color 0.2s;
+  position: relative; overflow: hidden;
+}
+.model-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.model-card.c1::before { background: linear-gradient(90deg, var(--teal), var(--teal2)); }
+.model-card.c2::before { background: linear-gradient(90deg, var(--amber), var(--coral)); }
+.model-card.c3::before { background: linear-gradient(90deg, var(--purple), var(--sky)); }
+.model-card.c4::before { background: linear-gradient(90deg, var(--coral), var(--amber)); }
+.model-card:hover { transform: translateY(-4px); border-color: rgba(255,255,255,0.15); }
+.model-card-icon { font-size: 2rem; margin-bottom: 0.75rem; }
+.model-card h3 {
+  font-family: 'DM Mono', monospace;
+  font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem;
+}
+.model-card p { font-size: 0.85rem; color: var(--muted); line-height: 1.6; }
+.model-card-tag {
+  display: inline-block; margin-top: 0.75rem;
+  font-size: 0.7rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 0.2rem 0.6rem; border-radius: 0.25rem;
+}
+.tag-teal { background: rgba(13,148,136,0.15); color: var(--teal2); }
+.tag-amber { background: rgba(245,158,11,0.15); color: var(--amber); }
+.tag-purple { background: rgba(139,92,246,0.15); color: var(--purple); }
+.tag-coral { background: rgba(244,63,94,0.15); color: var(--coral); }
+
+/* ── About ─────────────────────────────────────────── */
+#about { background: rgba(255,255,255,0.01); }
+.about-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 4rem; align-items: start; margin-top: 2.5rem;
+}
+@media(max-width:768px){ .about-grid { grid-template-columns: 1fr; gap: 2rem; } }
+.about-text p { color: var(--muted); line-height: 1.8; margin-bottom: 1rem; font-size: 0.95rem; }
+.about-text strong { color: var(--white); }
+.team-list { display: flex; flex-direction: column; gap: 1rem; }
+.team-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem; padding: 1rem 1.25rem;
+  display: flex; align-items: center; gap: 1rem;
+}
+.team-avatar {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--teal), var(--purple));
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 1rem; flex-shrink: 0;
+}
+.team-name { font-weight: 600; font-size: 0.95rem; }
+.team-role { font-size: 0.8rem; color: var(--muted); }
+
+.tech-stack { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.5rem; }
+.tech-pill {
+  padding: 0.35rem 0.85rem; border-radius: 2rem;
+  border: 1px solid var(--border);
+  font-size: 0.78rem; font-weight: 500; color: var(--muted);
+  font-family: 'DM Mono', monospace;
+}
+
+/* ── Footer ────────────────────────────────────────── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 2rem; text-align: center;
+  color: var(--muted); font-size: 0.85rem;
+}
+footer span { color: var(--teal2); }
+
+/* ── Animations ────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse {
+  0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+}
+
+/* ── Scrollbar ─────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--navy); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+  <div class="nav-logo">DermaVision</div>
+  <ul class="nav-links">
+    <li><a href="#analyze">Analyze</a></li>
+    <li><a href="#models">Models</a></li>
+    <li><a href="#about">About</a></li>
+  </ul>
+</nav>
+
+<!-- Hero -->
+<section id="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-grid"></div>
+  <div class="hero-content">
+    <div class="hero-badge">Graduation Project · Deep Learning</div>
+    <h1>Skin Cancer<br/><span>Classification</span><br/>with AI</h1>
+    <p class="hero-sub">Upload a dermoscopy image and get an instant analysis from 4 state-of-the-art deep learning models with Grad-CAM visualization.</p>
+    <div class="hero-btns">
+      <a href="#analyze" class="btn-primary">Analyze an Image</a>
+      <a href="#models" class="btn-outline">View Models</a>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><div class="stat-num">10K+</div><div class="stat-label">Training Images</div></div>
+      <div class="stat"><div class="stat-num">7</div><div class="stat-label">Skin Conditions</div></div>
+      <div class="stat"><div class="stat-num">4</div><div class="stat-label">DL Models</div></div>
+      <div class="stat"><div class="stat-num">94%</div><div class="stat-label">Avg. AUC</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Analyze -->
+<section id="analyze">
+  <div class="container">
+    <p class="section-label">AI Analysis</p>
+    <h2 class="section-title">Upload & Classify</h2>
+    <p class="section-sub">Upload a dermoscopy image to run it through all 4 trained models simultaneously.</p>
+
+    <div style="margin-top:2.5rem; display:grid; grid-template-columns:1fr 1fr; gap:2rem; align-items:start;">
+      <!-- Left: upload -->
+      <div>
+        <div class="upload-area" id="upload-area" onclick="document.getElementById('file-input').click()">
+          <span class="upload-icon">🔬</span>
+          <h3>Drop dermoscopy image here</h3>
+          <p>or click to browse · JPG, PNG supported</p>
+          <input type="file" id="file-input" accept="image/*"/>
+        </div>
+        <div class="preview-area" id="preview-area">
+          <img id="preview-img" src="" alt="Preview"/>
+          <div class="preview-controls">
+            <button class="btn-primary" id="analyze-btn" onclick="runAnalysis()">Run Analysis</button>
+            <button class="btn-outline" onclick="clearImage()">Clear</button>
+          </div>
+        </div>
+
+        <div style="margin-top:1.5rem;">
+          <p style="font-size:0.8rem;color:var(--muted);margin-bottom:0.75rem;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;">Classes</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;">
+            <div style="font-size:0.82rem;color:var(--muted);padding:0.4rem 0;border-bottom:1px solid var(--border);"><span style="color:var(--teal2);font-family:'DM Mono',monospace;font-weight:600;">MEL</span> · Melanoma</div>
+            <div style="font-size:0.82rem;color:var(--muted);padding:0.4rem 0;border-bottom:1px solid var(--border);"><span style="color:var(--amber);font-family:'DM Mono',monospace;font-weight:600;">NV</span> · Melanocytic Nevus</div>
+            <div style="font-size:0.82rem;color:var(--muted);padding:0.4rem 0;border-bottom:1px solid var(--border);"><span style="color:var(--coral);font-family:'DM Mono',monospace;font-weight:600;">BCC</span> · Basal Cell Carcinoma</div>
+            <div style="font-size:0.82rem;color:var(--muted);padding:0.4rem 0;border-bottom:1px solid var(--border);"><span style="color:var(--purple);font-family:'DM Mono',monospace;font-weight:600;">AKIEC</span> · Actinic Keratosis</div>
+            <div style="font-size:0.82rem;color:var(--muted);padding:0.4rem 0;border-bottom:1px solid var(--border);"><span style="color:var(--sky);font-family:'DM Mono',monospace;font-weight:600;">BKL</span> · Benign Keratosis</div>
+            <div style="font-size:0.82rem;color:var(--muted);padding:0.4rem 0;border-bottom:1px solid var(--border);"><span style="color:var(--teal2);font-family:'DM Mono',monospace;font-weight:600;">DF</span> · Dermatofibroma</div>
+            <div style="font-size:0.82rem;color:var(--muted);padding:0.4rem 0;"><span style="color:var(--amber);font-family:'DM Mono',monospace;font-weight:600;">VASC</span> · Vascular Lesion</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: loading + results -->
+      <div>
+        <div id="loading">
+          <div class="spinner"></div>
+          <p class="loading-text" id="loading-text">Running analysis across all 4 models...</p>
+        </div>
+
+        <div id="results">
+          <!-- Consensus banner -->
+          <div class="consensus-banner" id="consensus-banner">
+            <div class="consensus-icon" id="consensus-icon">🔬</div>
+            <div>
+              <div class="consensus-label">Consensus Prediction</div>
+              <div class="consensus-pred" id="consensus-pred">—</div>
+              <div class="consensus-desc" id="consensus-desc">—</div>
+            </div>
+          </div>
+          <!-- Model cards -->
+          <div class="results-grid" id="results-grid"></div>
+        </div>
+
+        <div id="empty-state" style="text-align:center;padding:3rem;color:var(--muted);">
+          <div style="font-size:3rem;margin-bottom:1rem;">📤</div>
+          <p>Upload an image on the left to begin analysis</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Models -->
+<section id="models">
+  <div class="container">
+    <p class="section-label">Architecture</p>
+    <h2 class="section-title">The Models</h2>
+    <p class="section-sub">Four pretrained convolutional neural networks fine-tuned on HAM10000 using two-phase transfer learning.</p>
+    <div class="models-grid">
+      <div class="model-card c1">
+        <div class="model-card-icon">🏗️</div>
+        <h3>ResNet50</h3>
+        <p>50-layer deep residual network. Skip connections solve the vanishing gradient problem, enabling very deep architectures.</p>
+        <span class="model-card-tag tag-teal">~25M params</span>
+      </div>
+      <div class="model-card c2">
+        <div class="model-card-icon">🧱</div>
+        <h3>VGG16</h3>
+        <p>16-layer network with very uniform architecture. Known for strong feature extraction with simple, stackable 3×3 convolutions.</p>
+        <span class="model-card-tag tag-amber">~138M params</span>
+      </div>
+      <div class="model-card c3">
+        <div class="model-card-icon">⚡</div>
+        <h3>MobileNetV2</h3>
+        <p>Lightweight inverted residual architecture designed for mobile devices. Excellent accuracy-to-size ratio.</p>
+        <span class="model-card-tag tag-purple">~3.4M params</span>
+      </div>
+      <div class="model-card c4">
+        <div class="model-card-icon">🎯</div>
+        <h3>EfficientNetB0</h3>
+        <p>Systematically scales depth, width and resolution for optimal efficiency. State-of-the-art accuracy with minimal compute.</p>
+        <span class="model-card-tag tag-coral">~5.3M params</span>
+      </div>
+    </div>
+
+    <!-- Transfer learning explainer -->
+    <div style="margin-top:3rem;background:var(--card);border:1px solid var(--border);border-radius:1rem;padding:2rem;">
+      <p class="section-label">Training Strategy</p>
+      <h3 style="font-family:'Playfair Display',serif;font-size:1.5rem;margin-bottom:1rem;">Two-Phase Transfer Learning</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;">
+        <div>
+          <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.75rem;">
+            <div style="background:rgba(13,148,136,0.2);color:var(--teal2);width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.85rem;flex-shrink:0;">1</div>
+            <h4 style="font-size:0.95rem;font-weight:600;">Feature Extraction</h4>
+          </div>
+          <p style="font-size:0.875rem;color:var(--muted);line-height:1.7;">Backbone frozen. Only the custom classifier head trains. LR = 1e-3. The model learns to map ImageNet features to skin lesion classes without damaging pretrained weights.</p>
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.75rem;">
+            <div style="background:rgba(245,158,11,0.2);color:var(--amber);width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.85rem;flex-shrink:0;">2</div>
+            <h4 style="font-size:0.95rem;font-weight:600;">Fine-tuning</h4>
+          </div>
+          <p style="font-size:0.875rem;color:var(--muted);line-height:1.7;">Last backbone blocks unfrozen. Full model trains end-to-end at LR = 1e-5. Backbone gently adapts to dermoscopy image characteristics without catastrophic forgetting.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- About -->
+<section id="about">
+  <div class="container">
+    <p class="section-label">The Project</p>
+    <h2 class="section-title">About DermaVision</h2>
+    <div class="about-grid">
+      <div class="about-text">
+        <p>DermaVision is a graduation project exploring the <strong>implementation and evaluation of skin cancer classification techniques</strong> using both traditional machine learning and deep learning approaches.</p>
+        <p>The deep learning approach uses four pretrained convolutional neural networks fine-tuned on the <strong>HAM10000 dataset</strong> — 10,015 dermoscopic images across 7 skin lesion categories collected from the International Skin Imaging Collaboration (ISIC).</p>
+        <p>The traditional approach uses handcrafted features including <strong>GLCM texture descriptors</strong> and <strong>ABCD rule features</strong> fed into Support Vector Machines for comparison.</p>
+        <div class="tech-stack">
+          <span class="tech-pill">PyTorch</span>
+          <span class="tech-pill">TensorFlow</span>
+          <span class="tech-pill">ResNet50</span>
+          <span class="tech-pill">VGG16</span>
+          <span class="tech-pill">MobileNetV2</span>
+          <span class="tech-pill">EfficientNetB0</span>
+          <span class="tech-pill">Grad-CAM</span>
+          <span class="tech-pill">HAM10000</span>
+          <span class="tech-pill">SVM</span>
+          <span class="tech-pill">GLCM</span>
+          <span class="tech-pill">Flask</span>
+        </div>
+        <p style="margin-top:1.25rem;font-size:0.8rem;color:var(--coral);">⚠️ This tool is for educational and research purposes only. It is not a substitute for professional medical diagnosis. Always consult a qualified dermatologist.</p>
+      </div>
+      <div>
+        <p style="font-size:0.8rem;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem;">Project Team</p>
+        <div class="team-list" id="team-list">
+          <!-- Team members — update names here -->
+          <div class="team-card">
+            <div class="team-avatar">M</div>
+            <div><div class="team-name">Mahmoud Daya</div><div class="team-role">Deep Learning · Deployment</div></div>
+          </div>
+          <div class="team-card">
+            <div class="team-avatar">T</div>
+            <div><div class="team-name">Team Member 2</div><div class="team-role">Feature Extraction · SVM</div></div>
+          </div>
+          <div class="team-card">
+            <div class="team-avatar">T</div>
+            <div><div class="team-name">Team Member 3</div><div class="team-role">Data Preprocessing · Evaluation</div></div>
+          </div>
+        </div>
+        <div style="margin-top:1.5rem;background:var(--card);border:1px solid var(--border);border-radius:0.75rem;padding:1.25rem;">
+          <p style="font-size:0.8rem;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:0.75rem;">Dataset</p>
+          <p style="font-size:0.875rem;color:var(--muted);line-height:1.6;"><strong style="color:var(--white);">HAM10000</strong> — "Human Against Machine with 10000 training images". Published by Tschandl et al., 2018. Available via ISIC Archive and Kaggle.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <p>DermaVision · Graduation Project · <span>Deep Learning for Skin Cancer Classification</span></p>
+  <p style="margin-top:0.4rem;font-size:0.78rem;">Built with PyTorch · Flask · HAM10000 Dataset</p>
+</footer>
+
+<script>
+// ── Config ───────────────────────────────────────────
+// Update this to your Render.com backend URL after deployment
+// For local testing use: http://localhost:5000
+const API_BASE = window.location.origin;
+
+// ── Upload handling ──────────────────────────────────
+const uploadArea  = document.getElementById('upload-area');
+const fileInput   = document.getElementById('file-input');
+const previewArea = document.getElementById('preview-area');
+const previewImg  = document.getElementById('preview-img');
+const emptyState  = document.getElementById('empty-state');
+let selectedFile  = null;
+
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragging'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragging'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault(); uploadArea.classList.remove('dragging');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) loadPreview(file);
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) loadPreview(e.target.files[0]);
+});
+
+function loadPreview(file) {
+  selectedFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    previewImg.src = e.target.result;
+    previewArea.style.display = 'block';
+    uploadArea.style.display  = 'none';
+    emptyState.style.display  = 'none';
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('loading').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearImage() {
+  selectedFile = null;
+  previewArea.style.display = 'none';
+  uploadArea.style.display  = 'block';
+  emptyState.style.display  = 'block';
+  document.getElementById('results').style.display = 'none';
+  fileInput.value = '';
+}
+
+// ── Run analysis ─────────────────────────────────────
+async function runAnalysis() {
+  if (!selectedFile) return;
+
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('empty-state').style.display = 'none';
+
+  const texts = [
+    'Preprocessing image...','Running ResNet50...','Running VGG16...',
+    'Running MobileNetV2...','Running EfficientNetB0...','Generating Grad-CAM maps...'
+  ];
+  let ti = 0;
+  const ltEl = document.getElementById('loading-text');
+  const ltInterval = setInterval(() => { ltEl.textContent = texts[ti++ % texts.length]; }, 1500);
+
+  try {
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+
+    const resp = await fetch(`${API_BASE}/api/predict`, { method: 'POST', body: formData });
+    if (!resp.ok) throw new Error(`Server error: ${resp.status}`);
+    const data = await resp.json();
+
+    clearInterval(ltInterval);
+    renderResults(data);
+  } catch (err) {
+    clearInterval(ltInterval);
+    document.getElementById('loading').style.display = 'none';
+    alert(`Analysis failed: ${err.message}\n\nMake sure the backend is running.`);
+  }
+}
+
+// ── Render results ───────────────────────────────────
+const CLASS_COLORS = {
+  MEL:'#f43f5e', NV:'#14b8a6', BCC:'#f59e0b',
+  AKIEC:'#8b5cf6', BKL:'#38bdf8', DF:'#10b981', VASC:'#fb923c'
+};
+
+function renderResults(data) {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+
+  // Consensus
+  document.getElementById('consensus-pred').textContent = `${data.consensus} — ${data.consensus_full}`;
+  document.getElementById('consensus-desc').textContent = data.consensus_desc;
+  document.getElementById('consensus-icon').textContent =
+    data.consensus === 'MEL' ? '⚠️' : data.consensus === 'NV' ? '✅' : '🔬';
+
+  // Result cards
+  const grid = document.getElementById('results-grid');
+  grid.innerHTML = '';
+
+  data.results.forEach((r, i) => {
+    const card = document.createElement('div');
+    card.className = 'result-card';
+    card.style.animationDelay = `${i * 0.1}s`;
+
+    const probs  = r.probabilities;
+    const labels = Object.keys(probs);
+    const values = Object.values(probs);
+    const maxVal = Math.max(...values);
+
+    const barsHTML = labels.map(lbl => {
+      const val = probs[lbl];
+      const isTop = val === maxVal;
+      return `
+        <div class="prob-row">
+          <span class="prob-label">${lbl}</span>
+          <div class="prob-bar-wrap">
+            <div class="prob-bar ${isTop?'top':'normal'}" style="width:${val}%"></div>
+          </div>
+          <span class="prob-val">${val.toFixed(1)}%</span>
+        </div>`;
+    }).join('');
+
+    const circumference = 2 * Math.PI * 24;
+    const offset = circumference * (1 - r.confidence / 100);
+
+    card.innerHTML = `
+      <div class="result-card-header">
+        <span class="model-name">${r.model}</span>
+        <span class="pred-badge">${r.prediction}</span>
+      </div>
+      <div class="result-card-body">
+        <div class="confidence-ring">
+          <div class="ring-wrap">
+            <svg width="60" height="60" viewBox="0 0 60 60">
+              <circle class="ring-bg" cx="30" cy="30" r="24"/>
+              <circle class="ring-fg" cx="30" cy="30" r="24"
+                stroke="${CLASS_COLORS[r.prediction] || 'var(--teal2)'}"
+                stroke-dasharray="${circumference}"
+                stroke-dashoffset="${offset}"/>
+            </svg>
+            <div class="ring-text" style="color:${CLASS_COLORS[r.prediction] || 'var(--teal2)'}">
+              ${Math.round(r.confidence)}%
+            </div>
+          </div>
+          <div class="conf-info">
+            <h4>${r.full_name}</h4>
+            <p>2nd: ${r.second_guess} (${r.second_conf.toFixed(1)}%)</p>
+          </div>
+        </div>
+        <div class="prob-bars">${barsHTML}</div>
+        ${r.gradcam ? `
+          <div class="gradcam-wrap">
+            <img src="data:image/png;base64,${r.gradcam}" alt="Grad-CAM"/>
+          </div>` : ''}
+      </div>`;
+    grid.appendChild(card);
+  });
+
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
